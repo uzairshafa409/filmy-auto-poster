@@ -1,0 +1,17 @@
+name: Auto Post
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install feedparser
+      - run: python Poster.py
+        env:
+          GMAIL_APP_PASS: ${{ secrets.GMAIL_APP_PASS }}
