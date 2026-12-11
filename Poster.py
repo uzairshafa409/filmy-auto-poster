@@ -3,7 +3,7 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.utils import formatdate
 
-GMAIL = "uzairshafa409@gmail.com"
+GMAIL = "muzairshafaullah@gmail.com"
 WP_EMAIL = "vaja110tiju@post.wordpress.com"
 APP_PASS = os.environ.get("GMAIL_APP_PASS")
 
