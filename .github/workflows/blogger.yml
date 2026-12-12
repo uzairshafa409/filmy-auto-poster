@@ -1,0 +1,29 @@
+name: Post to Blogger via Email
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: 'Post Title'
+        required: true
+      body:
+        description: 'Post Body'
+        required: true
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Email to Blogger Blogs
+        run: |
+          python3 -c "
+          import smtplib
+          from email.mime.text import MIMEText
+          import os
+
+          user = os.environ['GMAIL_USER']
+          password = os.environ['GMAIL_APP_PASS']
+          title = '''${{ inputs.title }}'''
+          body = '''${{ inputs.body }}'''
+
+          targets = [os.environ['
