@@ -35,4 +35,9 @@ for to_email in [WP_EMAIL, BLOGGER_EMAIL]:
     msg['From'] = GMAIL_USER
     msg['To'] = to_email
     msg.attach(MIMEText(content, 'html'))
-    s = smtplib.SMTP('
+    s = smtplib.SMTP("smtp.gmail.com", 587)
+s.starttls()
+s.login(GMAIL_USER, GMAIL_PASS)
+s.sendmail(GMAIL_USER, to_email, msg.as_string())
+s.quit()
+print("Sent to", to_email)
