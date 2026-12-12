@@ -1,43 +1,34 @@
+import os
+import base64
+import json
+import urllib.request
+import xml.etree.ElementTree as ET
 
-import feedparser, smtplib, os, time
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from datetime import datetime
+# Secrets se ayega
+WP_URL = os.environ.get("WP_URL", "").rstrip("/")
+WP_USER = os.environ.get("WP_USER", "")
+WP_PASS = os.environ.get("WP_APP_PASSWORD", "")
 
-WP_EMAIL = "uzajr101tjd@post.wordpress.com"
-BLOGGER_EMAIL = "uzairsha409.filmymaza2026@blogger.com"
-GMAIL_USER = os.environ.get("GMAIL_USER")
-GMAIL_PASS = os.environ.get("GMAIL_PASS")
+def get_news():
+    # Google News - Movies News RSS
+    url = "https://news.google.com/rss/search?q=movie%20news&hl=en-IN&gl=IN&ceid=IN:en"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        data = r.read()
+    root = ET.fromstring(data)
+    items = []
+    for item in root.findall(".//item"):
+        title = item.findtext("title", "")
+        link = item.findtext("link", "")
+        desc = item.findtext("description", "")
+        if title and link:
+            items.append({"title": title, "link": link, "desc": desc})
+    return items[:5]
 
-TOPICS = [
-    {"name": "Current Story", "feed": "https://news.google.com/rss/search?q=breaking+news+India&hl=en-IN&gl=IN&ceid=IN:en"},
-    {"name": "Bollywood", "feed": "https://news.google.com/rss/search?q=bollywood+news&hl=en-IN&gl=IN&ceid=IN:en"},
-    {"name": "Fashion", "feed": "https://news.google.com/rss/search?q=fashion+news+India&hl=en-IN&gl=IN&ceid=IN:en"},
-    {"name": "Hot Topic", "feed": "https://news.google.com/rss/search?q=trending+news+India&hl=en-IN&gl=IN&ceid=IN:en"},
-]
-
-hour = datetime.now().hour
-topic = TOPICS[(hour // 3) % len(TOPICS)]
-print(f"Topic: {topic['name']}")
-
-feed = feedparser.parse(topic['feed'])
-if not feed.entries:
-    print("No news")
-    exit()
-
-entry = feed.entries[0]
-title = f"{topic['name']}: {entry.title}"
-content = f"<h2>{title}</h2><p>{entry.get('summary','')[:500]}</p><p><a href='{entry.link}'>Read Full Article</a></p>"
-
-for to_email in [WP_EMAIL, BLOGGER_EMAIL]:
-    msg = MIMEMultipart()
-    msg['Subject'] = title
-    msg['From'] = GMAIL_USER
-    msg['To'] = to_email
-    msg.attach(MIMEText(content, 'html'))
-    s = smtplib.SMTP("smtp.gmail.com", 587)
-s.starttls()
-s.login(GMAIL_USER, GMAIL_PASS)
-s.sendmail(GMAIL_USER, to_email, msg.as_string())
-s.quit()
-print("Sent to", to_email)
+def post_to_wp(title, content):
+    api = WP_URL + "/wp-json/wp/v2/posts"
+    creds = base64.b64encode(f"{WP_USER}:{WP_PASS}".encode()).decode()
+    payload = json.dumps({
+        "title": title,
+        "content": content,
+        "status": "publish
