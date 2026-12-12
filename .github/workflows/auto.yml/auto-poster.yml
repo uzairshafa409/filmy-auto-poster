@@ -19,7 +19,7 @@ jobs:
           WP_USER: ${{ secrets.WP_USER }}
           WP_PASS: ${{ secrets.WP_PASS }}
         run: |
-          python3 << 'PYEOF'
+          python3 - << 'PYEOF'
           import os, smtplib, json, urllib.request, datetime, xmlrpc.client
           from email.mime.text import MIMEText
           now = datetime.datetime.utcnow() + datetime.timedelta(hours=3)
