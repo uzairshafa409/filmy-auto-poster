@@ -1,58 +1,38 @@
 
-import feedparser
-import smtplib
-import time
-import os
+import feedparser, smtplib, os, time
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from datetime import datetime
 
-RSS_FEEDS = [
-    "https://www.filmymaza.com/feed/",
-    "https://www.bollywoodhungama.com/rss/news",
+WP_EMAIL = "uzajr101tjd@post.wordpress.com"
+BLOGGER_EMAIL = "uzairsha409.filmymaza2026@blogger.com"
+GMAIL_USER = os.environ.get("GMAIL_USER")
+GMAIL_PASS = os.environ.get("GMAIL_PASS")
+
+TOPICS = [
+    {"name": "Current Story", "feed": "https://news.google.com/rss/search?q=breaking+news+India&hl=en-IN&gl=IN&ceid=IN:en"},
+    {"name": "Bollywood", "feed": "https://news.google.com/rss/search?q=bollywood+news&hl=en-IN&gl=IN&ceid=IN:en"},
+    {"name": "Fashion", "feed": "https://news.google.com/rss/search?q=fashion+news+India&hl=en-IN&gl=IN&ceid=IN:en"},
+    {"name": "Hot Topic", "feed": "https://news.google.com/rss/search?q=trending+news+India&hl=en-IN&gl=IN&ceid=IN:en"},
 ]
 
-WP_EMAIL = "vaja110tiju@post.wordpress.com"
-BLOGGER_EMAIL = "muzairshafaullah.filmymaza2026@blogger.com"
-EMAIL_USER = os.environ.get("EMAIL_USER")
-EMAIL_PASS = os.environ.get("EMAIL_PASS")
+hour = datetime.now().hour
+topic = TOPICS[(hour // 3) % len(TOPICS)]
+print(f"Topic: {topic['name']}")
 
-posted = set()
-if os.path.exists("posted.txt"):
-    with open("posted.txt") as f:
-        posted = set(f.read().splitlines())
+feed = feedparser.parse(topic['feed'])
+if not feed.entries:
+    print("No news")
+    exit()
 
-while True:
-    for feed_url in RSS_FEEDS:
-        feed = feedparser.parse(feed_url)
-        for e in feed.entries:
-            title = e.get("title", "")
-            link = e.get("link", "")
-            if not title or link in posted:
-                continue
-            desc = e.get("summary", "")[:500]
-            img_url = ""
-            if "media_thumbnail" in e and e.media_thumbnail:
-                img_url = e.media_thumbnail[0].get("url", "")
-            elif "media_content" in e and e.media_content:
-                img_url = e.media_content[0].get("url", "")
-            img_tag = f"<img src='{img_url}' style='width:100%'/><br/>" if img_url else ""
-            body = f"<h2>{title}</h2>{img_tag}<p>{desc}</p><p><a href='{link}'>Read Full Article</a></p>"
-            msg = MIMEMultipart("alternative")
-            msg['Subject'] = title
-            msg['From'] = EMAIL_USER
-            msg['To'] = WP_EMAIL + ", " + BLOGGER_EMAIL
-            msg.attach(MIMEText(body, "html"))
-            try:
-                s = smtplib.SMTP("smtp.gmail.com", 587)
-                s.starttls()
-                s.login(EMAIL_USER, EMAIL_PASS)
-                s.send_message(msg)
-                s.quit()
-                print("Posted:", title)
-                with open("posted.txt", "a") as f:
-                    f.write(link + "\n")
-                posted.add(link)
-            except Exception as ex:
-                print("Error:", ex)
-    print("Waiting 10 min...")
-    time.sleep(600)
+entry = feed.entries[0]
+title = f"{topic['name']}: {entry.title}"
+content = f"<h2>{title}</h2><p>{entry.get('summary','')[:500]}</p><p><a href='{entry.link}'>Read Full Article</a></p>"
+
+for to_email in [WP_EMAIL, BLOGGER_EMAIL]:
+    msg = MIMEMultipart()
+    msg['Subject'] = title
+    msg['From'] = GMAIL_USER
+    msg['To'] = to_email
+    msg.attach(MIMEText(content, 'html'))
+    s = smtplib.SMTP('
