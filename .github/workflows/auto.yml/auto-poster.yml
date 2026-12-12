@@ -41,7 +41,7 @@ jobs:
           if h == 12:
               topic = f"The Kapil Sharma Show Season 20 Episode {ep}"
           prompt = f"Write a detailed 3000+ words blog post in Hinglish (Hindi + English mix, easy language) on topic: {topic}. Use big headings, small paragraphs, engaging style like Filmymaza news site. Add intro, full details, highlights, and conclusion. Make it SEO friendly. Do not add AI disclaimer."
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={os.environ['GEMINI_API_KEY']}"
+          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={os.environ['GEMINI_API_KEY']}"
           data = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
           req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
           with urllib.request.urlopen(req, timeout=120) as r:
