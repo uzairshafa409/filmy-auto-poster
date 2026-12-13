@@ -28,7 +28,7 @@ jobs:
           WP_PASS: ${{ secrets.WP_PASS }}
         run: |
           python3 - << 'PY'
-          import os, random, textwrap
+          import os, random, textwrap, time
           from email.mime.text import MIMEText
           from email.mime.multipart import MIMEMultipart
           from email.mime.image import MIMEImage
@@ -42,8 +42,22 @@ jobs:
           topic = random.choice(topics)
           print("Topic:", topic)
           prompt = f"Write a 3000 word SEO blog post in Roman Urdu + English mix on '{topic}' for date {today}. Use headings, intro, 10 points, FAQ, conclusion. Family friendly."
-          response = client.models.generate_content(model='gemini-3.5-flash-lite', contents=prompt)
-          article = response.text
+          article = None
+          for try_no in range(4):
+              try:
+                  print(f"Try {try_no+1} - Gemini ko bula raha hun...")
+                  response = client.models.generate_content(model='gemini-3.5-flash-lite', contents=prompt)
+                  article = response.text
+                  break
+              except Exception as e:
+                  print(f"Try {try_no+1} fail - Google busy hai: {e}")
+                  if try_no < 3:
+                      print("30 second ruk ke dobara try kar raha hun...")
+                      time.sleep(30)
+                  else:
+                      print("Ab dusra model try kar raha hun gemini-3.8-flash...")
+                      response = client.models.generate_content(model='gemini-3.8-flash', contents=prompt)
+                      article = response.text
           print("Article ban gaya, length:", len(article))
           title = f"{topic} - {today}"
           from PIL import Image, ImageDraw, ImageFont
