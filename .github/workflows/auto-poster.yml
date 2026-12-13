@@ -55,14 +55,12 @@ jobs:
 
           prompt = f"Write a 3000 word SEO blog post in Roman Urdu + English mix on '{topic}' for date {today}. Use headings, intro, 10 points, FAQ, conclusion. Family friendly."
 
-          # FIXED LINE - Google ne khud bola hai ye wala
-          response = client.models.generate_content(model='models/gemini-2.5-flash-lite', contents=prompt)
+          response = client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
           article = response.text
           print("Article ban gaya, length:", len(article))
 
           title = f"{topic} - {today}"
 
-          # --- POSTER BANAO ---
           from PIL import Image, ImageDraw
           img = Image.new('RGB', (1200, 630), color=(15, 15, 15))
           d = ImageDraw.Draw(img)
@@ -70,7 +68,6 @@ jobs:
           d.text((60, 350), "Filmymaza | Movies News", fill=(255, 200, 0))
           img.save("poster.jpg")
 
-          # --- BLOGGER / GMAIL ---
           def send_email(to_email, subject, body):
               msg = MIMEMultipart()
               msg['From'] = os.environ["GMAIL_USER"]
@@ -98,7 +95,6 @@ jobs:
           except Exception as e:
               print("Blogger 2 fail:", e)
 
-          # --- WORDPRESS ---
           try:
               wp = xmlrpc.client.ServerProxy(f"{os.environ['WP_URL']}/xmlrpc.php")
               wp.wp.newPost(1, os.environ["WP_USER"], os.environ["WP_PASS"], {
