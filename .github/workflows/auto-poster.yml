@@ -60,15 +60,14 @@ jobs:
           d.text((60, 480), "Filmymaza | Movies News", fill=(255, 200, 0), font=f2)
           img.save("poster.jpg", "JPEG", quality=80)
           def send_email(to_email, subject, body):
-              msg = MIMEMultipart('related')
+              msg = MIMEMultipart()
               msg['From'] = os.environ["GMAIL_USER"]
               msg['To'] = to_email
               msg['Subject'] = subject
               msg.attach(MIMEText(body, 'html'))
               with open("poster.jpg", "rb") as f:
                   img_part = MIMEImage(f.read(), _subtype="jpeg")
-                  img_part.add_header('Content-ID', '<poster>')
-                  img_part.add_header('Content-Disposition', 'inline', filename="poster.jpg")
+                  img_part.add_header('Content-Disposition', 'attachment', filename="poster.jpg")
                   msg.attach(img_part)
               server = smtplib.SMTP('smtp.gmail.com', 587)
               server.starttls()
@@ -76,7 +75,7 @@ jobs:
               server.send_message(msg)
               server.quit()
               print(f"Email bhej diya: {to_email}")
-          html_body = f"<h1>{title}</h1><img src='cid:poster' style='width:100%;max-width:1200px;display:block;' /><div>{article.replace(chr(10), '<br>')}</div>"
+          html_body = f"<h1>{title}</h1><div>{article.replace(chr(10), '<br>')}</div>"
           try:
               send_email(os.environ["BLOGGER_EMAIL_1"], title, html_body)
           except Exception as e:
