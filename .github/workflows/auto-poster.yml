@@ -1,7 +1,7 @@
-name: Auto Poster AI
+name: Auto Post Blog
 on:
   schedule:
-    - cron: '0 0,3,6,9,12,15,18,21 * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,13 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install dependencies
-        run: pip install google-genai requests
-      - name: Run auto poster
+      - name: Install
+        run: pip install google-genai Pillow
+      - name: Run Bot
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
@@ -25,78 +25,90 @@ jobs:
           BLOGGER_EMAIL_2: ${{ secrets.BLOGGER_EMAIL_2 }}
           WP_USER: ${{ secrets.WP_USER }}
           WP_URL: ${{ secrets.WP_URL }}
-          WP_PASS: ${{ secrets.WP_APP_PASS }}
+          WP_PASS: ${{ secrets.WP_PASS }}
         run: |
           python3 - << 'PY'
-          import os, smtplib
+          import os, random
           from email.mime.text import MIMEText
+          from email.mime.multipart import MIMEMultipart
+          from email.mime.image import MIMEImage
+          import smtplib
           from datetime import datetime
           from google import genai
           import xmlrpc.client
 
-          client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])
+          client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
           topics = [
-            "Dhurandhar 2 release date and star cast",
-            "Bigg Boss 19 winner and latest updates",
-            "Pushpa 3 release date and teaser update",
-            "Kapil Sharma Show latest episode guest",
-            "IPL 2026 auction players list and retained players",
-            "Latest Bollywood box office collection today",
-            "Anupamaa latest episode written update",
+            "Top 10 Pakistani Dramas 2026",
+            "Best Movies to Watch This Weekend",
+            "Cricket News Today",
+            "Latest Technology News",
+            "Health Tips in Urdu",
+            "Funny Viral Stories",
+            "Islamic History Stories"
           ]
 
-          today = datetime.now()
-          topic = topics[today.day % len(topics)]
+          today = datetime.now().strftime("%d %B %Y")
+          topic = random.choice(topics)
           print("Topic:", topic)
 
-          prompt = f"Write a 3000-word SEO-optimized blog post about {topic}. Use 6-7 headings, bullet points, FAQ, conclusion. Write in simple Hindi-English mix. Make it detailed and engaging."
-          response = client.models.generate_content(model='gemini-2.5-flash-lite', contents=prompt)
-          full = response.text.strip()
-          title = full.split('\n')[0].strip('# ').strip('*').strip()
-          content = "\n".join(full.split('\n')[1:])
-          body = content.replace("```html","").replace("```","").strip()
+          prompt = f"Write a 3000 word SEO blog post in Roman Urdu + English mix on '{topic}' for date {today}. Use headings, intro, 10 points, FAQ, conclusion. Family friendly."
 
-          # --- POSTER IMAGE ---
-          if "bigg" in topic.lower() or "kapil" in topic.lower():
-              poster_url = "https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=1200&q=80"
-          elif "ipl" in topic.lower():
-              poster_url = "https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=1200&q=80"
-          elif "anupamaa" in topic.lower():
-              poster_url = "https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=1200&q=80"
-          else:
-              poster_url = "https://images.unsplash.com/photo-1485846234645-a62644f84728?w=1200&q=80"
+          # FIXED LINE - Google ne khud bola hai ye wala
+          response = client.models.generate_content(model='models/gemini-2.5-flash-lite', contents=prompt)
+          article = response.text
+          print("Article ban gaya, length:", len(article))
 
-          poster_html = f'<p style="text-align:center;"><img src="{poster_url}" alt="{title}" style="width:100%;max-width:800px;border-radius:10px;" /></p><p style="text-align:center;font-size:12px;color:grey;">{title} - Filmy Maza</p>'
-          body_html = f"<h1>{title}</h1>\n\n" + poster_html + "\n\n" + body.replace("\n\n","</p><p>").replace("\n","<br>")
-          print("Title:", title)
-          print("Poster:", poster_url)
+          title = f"{topic} - {today}"
+
+          # --- POSTER BANAO ---
+          from PIL import Image, ImageDraw
+          img = Image.new('RGB', (1200, 630), color=(15, 15, 15))
+          d = ImageDraw.Draw(img)
+          d.text((60, 250), title[:60], fill=(255, 255, 255))
+          d.text((60, 350), "Filmymaza | Movies News", fill=(255, 200, 0))
+          img.save("poster.jpg")
+
+          # --- BLOGGER / GMAIL ---
+          def send_email(to_email, subject, body):
+              msg = MIMEMultipart()
+              msg['From'] = os.environ["GMAIL_USER"]
+              msg['To'] = to_email
+              msg['Subject'] = subject
+              msg.attach(MIMEText(body, 'html'))
+              with open("poster.jpg", "rb") as f:
+                  img_part = MIMEImage(f.read())
+                  img_part.add_header('Content-ID', '<poster>')
+                  msg.attach(img_part)
+              server = smtplib.SMTP('smtp.gmail.com', 587)
+              server.starttls()
+              server.login(os.environ["GMAIL_USER"], os.environ["GMAIL_APP_PASS"])
+              server.send_message(msg)
+              server.quit()
+              print(f"Email bhej diya: {to_email}")
+
+          html_body = f"<h1>{title}</h1><img src='cid:poster'><div>{article.replace(chr(10), '<br>')}</div>"
+          try:
+              send_email(os.environ["BLOGGER_EMAIL_1"], title, html_body)
+          except Exception as e:
+              print("Blogger 1 fail:", e)
+          try:
+              send_email(os.environ["BLOGGER_EMAIL_2"], title, html_body)
+          except Exception as e:
+              print("Blogger 2 fail:", e)
 
           # --- WORDPRESS ---
           try:
-            wp_url = os.environ['WP_URL'].rstrip('/') + "/xmlrpc.php"
-            wp = xmlrpc.client.ServerProxy(wp_url)
-            post = {'post_title': title, 'post_content': body_html, 'post_status': 'publish'}
-            post_id = wp.wp.newPost(1, os.environ['WP_USER'], os.environ['WP_PASS'], post)
-            print("WP Success, Post ID:", post_id)
+              wp = xmlrpc.client.ServerProxy(f"{os.environ['WP_URL']}/xmlrpc.php")
+              wp.wp.newPost(1, os.environ["WP_USER"], os.environ["WP_PASS"], {
+                  'post_title': title,
+                  'post_content': article,
+                  'post_status': 'publish'
+              })
+              print("WordPress pe post ho gaya")
           except Exception as e:
-            print("WP failed:", e)
+              print("WordPress fail:", e)
 
-          # --- BLOGGER VIA EMAIL ---
-          try:
-            msg = MIMEText(body_html, 'html')
-            msg['Subject'] = title
-            msg['From'] = os.environ['GMAIL_USER']
-            server = smtplib.SMTP('smtp.gmail.com', 587)
-            server.starttls()
-            server.login(os.environ['GMAIL_USER'], os.environ['GMAIL_APP_PASS'])
-            for key in ['BLOGGER_EMAIL_1', 'BLOGGER_EMAIL_2']:
-              email = os.environ.get(key, '')
-              if email:
-                msg['To'] = email
-                server.sendmail(os.environ['GMAIL_USER'], email, msg.as_string())
-                print("Blogger sent to:", email)
-            server.quit()
-          except Exception as e:
-            print("Blogger failed:", e)
+          print("DONE")
           PY
