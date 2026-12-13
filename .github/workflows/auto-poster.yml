@@ -59,31 +59,27 @@ jobs:
           print("Article ban gaya:", len(article))
           title = f"{topic} - {today}"
           from PIL import Image, ImageDraw, ImageFont
-          # Chota poster taake Gmail block na kare
-          img = Image.new('RGB', (800, 420), color=(15, 15, 15))
+          img = Image.new('RGB', (1200, 630), color=(15, 15, 15))
           d = ImageDraw.Draw(img)
           try:
-              f1 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
-              f2 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 20)
+              f1 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 52)
+              f2 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 30)
           except:
               f1 = ImageFont.load_default()
               f2 = f1
-          wrapped = textwrap.fill(title, width=24)
-          d.text((40, 140), wrapped, fill=(255,255,255), font=f1)
-          d.text((40, 330), "Filmymaza | Movies News", fill=(255, 200, 0), font=f2)
-          img.save("poster.jpg", "JPEG", quality=60)
+          wrapped = textwrap.fill(title, width=22)
+          d.text((60, 200), wrapped, fill=(255,255,255), font=f1)
+          d.text((60, 480), "Filmymaza | Movies News", fill=(255, 200, 0), font=f2)
+          img.save("poster.jpg", "JPEG", quality=80)
           def send_email(to_email, subject, body):
-              msg = MIMEMultipart('related')
+              msg = MIMEMultipart()
               msg['From'] = os.environ["GMAIL_USER"]
               msg['To'] = to_email
               msg['Subject'] = subject
-              # Poster article ke ANDAR - isse thumbnail banega
-              html_with_poster = f'<img src="cid:poster" style="width:100%;max-width:800px;"><br><br><h1>{subject}</h1><div>{body.replace(chr(10), "<br>")}</div>'
-              msg.attach(MIMEText(html_with_poster, 'html'))
+              msg.attach(MIMEText(f"<h1>{subject}</h1><div>{body.replace(chr(10), '<br>')}</div>", 'html'))
               with open("poster.jpg", "rb") as f:
                   img_part = MIMEImage(f.read(), _subtype="jpeg")
-                  img_part.add_header('Content-ID', '<poster>')
-                  img_part.add_header('Content-Disposition', 'inline', filename="poster.jpg")
+                  img_part.add_header('Content-Disposition', 'attachment', filename="poster.jpg")
                   msg.attach(img_part)
               server = smtplib.SMTP('smtp.gmail.com', 587)
               server.starttls()
