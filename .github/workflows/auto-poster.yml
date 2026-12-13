@@ -36,38 +36,22 @@ jobs:
           from datetime import datetime
           from google import genai
           import xmlrpc.client
-
           client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-
-          topics = [
-            "Top 10 Pakistani Dramas 2026",
-            "Best Movies to Watch This Weekend",
-            "Cricket News Today",
-            "Latest Technology News",
-            "Health Tips in Urdu",
-            "Funny Viral Stories",
-            "Islamic History Stories"
-          ]
-
+          topics = ["Top 10 Pakistani Dramas 2026","Best Movies to Watch This Weekend","Cricket News Today","Latest Technology News","Health Tips in Urdu","Funny Viral Stories","Islamic History Stories"]
           today = datetime.now().strftime("%d %B %Y")
           topic = random.choice(topics)
           print("Topic:", topic)
-
           prompt = f"Write a 3000 word SEO blog post in Roman Urdu + English mix on '{topic}' for date {today}. Use headings, intro, 10 points, FAQ, conclusion. Family friendly."
-
-          response = client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
+          response = client.models.generate_content(model='models/gemini-2.5-flash-lite', contents=prompt)
           article = response.text
           print("Article ban gaya, length:", len(article))
-
           title = f"{topic} - {today}"
-
           from PIL import Image, ImageDraw
           img = Image.new('RGB', (1200, 630), color=(15, 15, 15))
           d = ImageDraw.Draw(img)
           d.text((60, 250), title[:60], fill=(255, 255, 255))
           d.text((60, 350), "Filmymaza | Movies News", fill=(255, 200, 0))
           img.save("poster.jpg")
-
           def send_email(to_email, subject, body):
               msg = MIMEMultipart()
               msg['From'] = os.environ["GMAIL_USER"]
@@ -84,7 +68,6 @@ jobs:
               server.send_message(msg)
               server.quit()
               print(f"Email bhej diya: {to_email}")
-
           html_body = f"<h1>{title}</h1><img src='cid:poster'><div>{article.replace(chr(10), '<br>')}</div>"
           try:
               send_email(os.environ["BLOGGER_EMAIL_1"], title, html_body)
@@ -94,17 +77,11 @@ jobs:
               send_email(os.environ["BLOGGER_EMAIL_2"], title, html_body)
           except Exception as e:
               print("Blogger 2 fail:", e)
-
           try:
               wp = xmlrpc.client.ServerProxy(f"{os.environ['WP_URL']}/xmlrpc.php")
-              wp.wp.newPost(1, os.environ["WP_USER"], os.environ["WP_PASS"], {
-                  'post_title': title,
-                  'post_content': article,
-                  'post_status': 'publish'
-              })
+              wp.wp.newPost(1, os.environ["WP_USER"], os.environ["WP_PASS"], {'post_title': title,'post_content': article,'post_status': 'publish'})
               print("WordPress pe post ho gaya")
           except Exception as e:
               print("WordPress fail:", e)
-
           print("DONE")
           PY
