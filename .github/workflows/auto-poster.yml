@@ -28,7 +28,7 @@ jobs:
           WP_PASS: ${{ secrets.WP_APP_PASS }}
         run: |
           python3 - << 'PY'
-          import os, smtplib
+          import os, smtplib, random
           from email.mime.text import MIMEText
           from datetime import datetime
           import google.generativeai as genai
@@ -50,15 +50,30 @@ jobs:
           topic = topics[today.day % len(topics)]
           print("Topic:", topic)
 
-          prompt = f"Write a 3000-word SEO-optimized blog post about {topic}. Use 3-4 headings, bullet points, FAQ, conclusion. Write in simple Hindi-English mix."
-          model = genai.GenerativeModel('gemini-2.5-flash')
+          prompt = f"Write a 3000-word SEO-optimized blog post about {topic}. Use 6-7 headings, bullet points, FAQ, conclusion. Write in simple Hindi-English mix. Make it detailed and engaging."
+          model = genai.GenerativeModel('gemini-2.5-flash-lite')
           response = model.generate_content(prompt)
           full = response.text.strip()
           title = full.split('\n')[0].strip('# ').strip('*').strip()
           content = "\n".join(full.split('\n')[1:])
           body = content.replace("```html","").replace("```","").strip()
-          body_html = f"<h1>{title}</h1>\n\n" + body.replace("\n\n","</p><p>").replace("\n","<br>")
+
+          # --- POSTER IMAGE ---
+          # Topic se poster banane ke liye Unsplash image
+          keyword = topic.split()[0].lower()
+          poster_url = f"https://images.unsplash.com/photo-1485846234645-a62644f84728?w=1200&q=80"
+          # Agar topic Bollywood hai to movie poster jaisa image
+          if "bigg" in topic.lower() or "kapil" in topic.lower():
+              poster_url = "https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=1200&q=80"
+          elif "ipl" in topic.lower() or "cricket" in topic.lower():
+              poster_url = "https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=1200&q=80"
+          elif "anupamaa" in topic.lower():
+              poster_url = "https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=1200&q=80"
+
+          poster_html = f'<p style="text-align:center;"><img src="{poster_url}" alt="{title}" style="width:100%;max-width:800px;border-radius:10px;" /></p><p style="text-align:center;font-size:12px;color:grey;">{title} - Filmy Maza</p>'
+          body_html = f"<h1>{title}</h1>\n\n" + poster_html + "\n\n" + body.replace("\n\n","</p><p>").replace("\n","<br>")
           print("Title:", title)
+          print("Poster:", poster_url)
 
           # --- WORDPRESS PUBLISH ---
           try:
