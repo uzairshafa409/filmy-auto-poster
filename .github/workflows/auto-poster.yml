@@ -51,7 +51,7 @@ jobs:
           print("Topic:", topic)
 
           prompt = f"Write a 3000-word SEO-optimized blog post about {topic}. Use 6-7 headings, bullet points, FAQ, conclusion. Write in simple Hindi-English mix. Make it detailed and engaging."
-          response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+          response = client.models.generate_content(model='gemini-2.5-flash-lite', contents=prompt)
           full = response.text.strip()
           title = full.split('\n')[0].strip('# ').strip('*').strip()
           content = "\n".join(full.split('\n')[1:])
