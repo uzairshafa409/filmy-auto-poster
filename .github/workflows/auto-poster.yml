@@ -42,7 +42,7 @@ jobs:
           topic = random.choice(topics)
           print("Topic:", topic)
           prompt = f"Write a 3000 word SEO blog post in Roman Urdu + English mix on '{topic}' for date {today}. Use headings, intro, 10 points, FAQ, conclusion. Family friendly."
-          response = client.models.generate_content(model='models/gemini-2.5-flash-lite', contents=prompt)
+          response = client.models.generate_content(model='gemini-3.5-flash-lite', contents=prompt)
           article = response.text
           print("Article ban gaya, length:", len(article))
           title = f"{topic} - {today}"
