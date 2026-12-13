@@ -28,9 +28,10 @@ jobs:
           WP_PASS: ${{ secrets.WP_PASS }}
         run: |
           python3 - << 'PY'
-          import os, random, base64, textwrap
+          import os, random, textwrap
           from email.mime.text import MIMEText
           from email.mime.multipart import MIMEMultipart
+          from email.mime.image import MIMEImage
           import smtplib
           from datetime import datetime
           from google import genai
@@ -46,34 +47,35 @@ jobs:
           print("Article ban gaya, length:", len(article))
           title = f"{topic} - {today}"
           from PIL import Image, ImageDraw, ImageFont
-          img = Image.new('RGB', (1200, 630), color=(15, 15, 15))
+          img = Image.new('RGB', (800, 450), color=(15, 15, 15))
           d = ImageDraw.Draw(img)
           try:
-              f1 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 52)
-              f2 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 32)
+              f1 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 38)
+              f2 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
           except:
               f1 = ImageFont.load_default()
               f2 = f1
-          wrapped = textwrap.fill(title, width=22)
-          d.text((60, 200), wrapped, fill=(255,255,255), font=f1)
-          d.text((60, 480), "Filmymaza | Movies News", fill=(255, 200, 0), font=f2)
-          img.save("poster.jpg", "JPEG", quality=90)
-          with open("poster.jpg", "rb") as f:
-              b64 = base64.b64encode(f.read()).decode()
-          img_tag = f'<img src="data:image/jpeg;base64,{b64}" style="width:100%;max-width:1200px;display:block;margin:20px 0;" />'
+          wrapped = textwrap.fill(title, width=24)
+          d.text((40, 140), wrapped, fill=(255,255,255), font=f1)
+          d.text((40, 360), "Filmymaza | Movies News", fill=(255, 200, 0), font=f2)
+          img.save("poster.jpg", "JPEG", quality=75)
           def send_email(to_email, subject, body):
               msg = MIMEMultipart()
               msg['From'] = os.environ["GMAIL_USER"]
               msg['To'] = to_email
               msg['Subject'] = subject
               msg.attach(MIMEText(body, 'html'))
+              with open("poster.jpg", "rb") as f:
+                  img_part = MIMEImage(f.read(), _subtype="jpeg")
+                  img_part.add_header('Content-Disposition', 'attachment', filename="poster.jpg")
+                  msg.attach(img_part)
               server = smtplib.SMTP('smtp.gmail.com', 587)
               server.starttls()
               server.login(os.environ["GMAIL_USER"], os.environ["GMAIL_APP_PASS"])
               server.send_message(msg)
               server.quit()
               print(f"Email bhej diya: {to_email}")
-          html_body = f"<h1>{title}</h1>{img_tag}<div>{article.replace(chr(10), '<br>')}</div>"
+          html_body = f"<h1>{title}</h1><div>{article.replace(chr(10), '<br>')}</div>"
           try:
               send_email(os.environ["BLOGGER_EMAIL_1"], title, html_body)
           except Exception as e:
