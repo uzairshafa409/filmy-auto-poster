@@ -1,15 +1,22 @@
 name: Auto Poster AI
-
 on:
   schedule:
     - cron: '0 0,3,6,9,12,15,18,21 * * *'
   workflow_dispatch:
-
+permissions:
+  contents: write
 jobs:
-  auto:
+  auto-post:
     runs-on: ubuntu-latest
     steps:
-      - name: Generate and Post
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install google-generativeai requests
+      - name: Run auto poster
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
@@ -17,57 +24,67 @@ jobs:
           BLOGGER_EMAIL_1: ${{ secrets.BLOGGER_EMAIL_1 }}
           BLOGGER_EMAIL_2: ${{ secrets.BLOGGER_EMAIL_2 }}
           WP_USER: ${{ secrets.WP_USER }}
-          WP_PASS: ${{ secrets.WP_PASS }}
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_PASS: ${{ secrets.WP_APP_PASS }}
         run: |
-          python3 - << 'PYEOF'
-          import os, smtplib, json, urllib.request, datetime, xmlrpc.client
+          python3 - << 'PY'
+          import os, smtplib
           from email.mime.text import MIMEText
-          now = datetime.datetime.utcnow() + datetime.timedelta(hours=3)
-          h = now.hour
-          topics = {
-            6: "Fashion Trends 2026 - Latest Fashion News, Celebrity Styles, Bollywood Fashion",
-            9: "Tech News Today - Latest Technology, AI, Mobiles, Gadgets",
-            12: "The Kapil Sharma Show Season 20",
-            15: "Coffee With Karan Latest Episode - Bollywood Gossips",
-            18: "Crime Story Today - Real Crime Stories India",
-            21: "Entertainment News - Latest TV Shows, Celebrity News",
-            0: "Movies News Today - Bollywood Hollywood Latest Movies, Box Office",
-            3: "Bollywood Hollywood News - Latest Films, Trailers, Star News",
-          }
-          topic = topics.get(h, "Movies News Today")
-          start = datetime.date(2026, 12, 13)
-          ep = (now.date() - start).days + 1
-          if ep < 1: ep = 1
-          if h == 12:
-              topic = f"The Kapil Sharma Show Season 20 Episode {ep}"
-          prompt = f"Write a detailed 3000+ words blog post in Hinglish (Hindi + English mix, easy language) on topic: {topic}. Use big headings, small paragraphs, engaging style like Filmymaza news site. Add intro, full details, highlights, and conclusion. Make it SEO friendly. Do not add AI disclaimer."
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={os.environ['GEMINI_API_KEY']}"
-          data = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
-          req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-          with urllib.request.urlopen(req, timeout=120) as r:
-              res = json.loads(r.read())
-          text = res['candidates'][0]['content']['parts'][0]['text']
-          title = topic + " - " + now.strftime("%d %b %Y")
-          body_html = text.replace("\n", "<br>")
-          # Blogger 1 + 2 via Email
-          user = os.environ['GMAIL_USER']
-          pw = os.environ['GMAIL_APP_PASS']
-          for to in [os.environ['BLOGGER_EMAIL_1'], os.environ['BLOGGER_EMAIL_2']]:
-              msg = MIMEText(body_html, 'html')
-              msg['Subject'] = title
-              msg['From'] = user
-              msg['To'] = to
-              s = smtplib.SMTP_SSL('smtp.gmail.com', 465)
-              s.login(user, pw)
-              s.sendmail(user, to, msg.as_string())
-              s.quit()
-              print('Blogger Sent', title, 'to', to)
-          # WordPress via XML-RPC
+          from datetime import datetime
+          import google.generativeai as genai
+          import xmlrpc.client
+
+          genai.configure(api_key=os.environ['GEMINI_API_KEY'])
+
+          topics = [
+            "Dhurandhar 2 release date and star cast",
+            "Bigg Boss 19 winner and latest updates",
+            "Pushpa 3 release date and teaser update",
+            "Kapil Sharma Show latest episode guest",
+            "IPL 2026 auction players list and retained players",
+            "Latest Bollywood box office collection today",
+            "Anupamaa latest episode written update",
+          ]
+
+          today = datetime.now()
+          topic = topics[today.day % len(topics)]
+          print("Topic:", topic)
+
+          prompt = f"Write a 1200-word SEO-optimized blog post about {topic}. Use 3-4 headings, bullet points, FAQ, conclusion. Write in simple Hindi-English mix."
+          model = genai.GenerativeModel('gemini-1.5-flash')
+          response = model.generate_content(prompt)
+          full = response.text.strip()
+          title = full.split('\n')[0].strip('# ').strip('*').strip()
+          content = "\n".join(full.split('\n')[1:])
+          body = content.replace("```html","").replace("```","").strip()
+          body_html = f"<h1>{title}</h1>\n\n" + body.replace("\n\n","</p><p>").replace("\n","<br>")
+          print("Title:", title)
+
+          # --- WORDPRESS PUBLISH ---
           try:
-              wp = xmlrpc.client.ServerProxy('https://kapilshowlive2026.wordpress.com/xmlrpc.php')
-              post = {'post_title': title, 'post_content': body_html, 'post_status': 'publish'}
-              pid = wp.wp.newPost(0, os.environ['WP_USER'], os.environ['WP_PASS'], post)
-              print('WordPress Sent ID', pid)
+            wp_url = os.environ['WP_URL'].rstrip('/') + "/xmlrpc.php"
+            wp = xmlrpc.client.ServerProxy(wp_url)
+            post = {'post_title': title, 'post_content': body_html, 'post_status': 'publish'}
+            post_id = wp.wp.newPost(1, os.environ['WP_USER'], os.environ['WP_PASS'], post)
+            print("WP Success, Post ID:", post_id)
           except Exception as e:
-              print('WordPress Failed:', e)
-          PYEOF
+            print("WP failed:", e)
+
+          # --- BLOGGER VIA EMAIL ---
+          try:
+            msg = MIMEText(body_html, 'html')
+            msg['Subject'] = title
+            msg['From'] = os.environ['GMAIL_USER']
+            server = smtplib.SMTP('smtp.gmail.com', 587)
+            server.starttls()
+            server.login(os.environ['GMAIL_USER'], os.environ['GMAIL_APP_PASS'])
+            for key in ['BLOGGER_EMAIL_1', 'BLOGGER_EMAIL_2']:
+              email = os.environ.get(key, '')
+              if email:
+                msg['To'] = email
+                server.sendmail(os.environ['GMAIL_USER'], email, msg.as_string())
+                print("Blogger sent to:", email)
+            server.quit()
+          except Exception as e:
+            print("Blogger failed:", e)
+          PY
